@@ -1,0 +1,10 @@
+198.51.100.10 - - [29/Dec/2026:10:00:01 +0000] "GET /api/v1/records/rec-101 HTTP/1.1" 200 512 "-" "ExampleWebApp/1.0"
+198.51.100.10 - - [29/Dec/2026:10:00:05 +0000] "POST /api/v1/exports?token=secret_value_123 HTTP/1.1" 201 256 "-" "ExampleWebApp/1.0"
+203.0.113.44 - - [29/Dec/2026:10:01:01 +0000] "POST /login HTTP/1.1" 401 128 "-" "curl/8.5.0"
+203.0.113.44 - - [29/Dec/2026:10:01:02 +0000] "POST /login HTTP/1.1" 401 128 "-" "curl/8.5.0"
+203.0.113.44 - - [29/Dec/2026:10:01:03 +0000] "POST /login HTTP/1.1" 401 128 "-" "curl/8.5.0"
+203.0.113.44 - - [29/Dec/2026:10:01:04 +0000] "POST /login HTTP/1.1" 401 128 "-" "curl/8.5.0"
+203.0.113.44 - - [29/Dec/2026:10:01:05 +0000] "POST /login HTTP/1.1" 429 64 "-" "curl/8.5.0"
+{"ts":"2026-12-29T10:01:06Z","client":"203.0.113.44","method":"GET","uri":"/api/v1/records/rec-202?api_key=leakme","status":403,"bytes":120,"ua":"Bearer supersecret.jwt.token <script>alert(1)</script>"}
+malformed non log line for parser resilience
+192.0.2.99 - - [29/Dec/2026:10:02:01 +0000] "GET /admin/debug HTTP/1.1" 404 99 "-" "Mozilla/5.0"

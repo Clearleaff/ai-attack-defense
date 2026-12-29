@@ -10,4 +10,5 @@ templates/spring-boot/target/
 examples/secure-web-app/demo_output/
 monitoring/grafana/data/
 *.log
+!tests/fixtures/*.log
 .DS_Store
