@@ -1,0 +1,26 @@
+# Security Baseline Policy Matrix
+# Machine-readable guardrail definitions enforced across CI and templates.
+version: 1
+policy_name: clearleaff-defensive-baseline
+controls:
+  edge_proxy:
+    require_server_tokens_off: true
+    require_forwarded_header_sanitization: true
+    disallow_wildcard_real_ip: true
+  application_api:
+    require_tenant_scoping_tests: true
+    require_log_token_redaction: true
+    disallow_default_jwt_secrets: true
+  containers:
+    require_non_root_user: true
+    disallow_docker_socket_mount: true
+    require_cap_drop_all: true
+    require_read_only_root_fs: true
+  cloud_gcp:
+    require_public_access_prevention_enforced: true
+    disallow_public_vm_ips_on_app_tier: true
+    require_wif_branch_conditions: true
+  ci_cd:
+    require_action_commit_sha_pinning: true
+    require_minimal_permissions: true
+    disallow_static_cloud_keys: true

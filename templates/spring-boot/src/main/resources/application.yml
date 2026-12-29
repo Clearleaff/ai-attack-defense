@@ -1,0 +1,20 @@
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+app:
+  security:
+    jwt-hmac-secret: ${APP_JWT_SECRET}
+    allowed-origins: https://app.example.com
+    user-rpm-limit: ${APP_USER_RPM_LIMIT:30}
+    org-rpm-limit: ${APP_ORG_RPM_LIMIT:60}
+    max-body-bytes: ${APP_MAX_BODY_BYTES:262144}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus

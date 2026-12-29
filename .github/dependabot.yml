@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "pip"
+    directory: "/templates/fastapi"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "maven"
+    directory: "/templates/spring-boot"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/templates/docker"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "terraform"
+    directory: "/templates/cloud/terraform/gcp-workload-perimeter"
+    schedule:
+      interval: "weekly"

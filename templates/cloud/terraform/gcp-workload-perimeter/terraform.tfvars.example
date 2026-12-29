@@ -1,0 +1,9 @@
+project_id            = "example-dev-project-123456"
+environment           = "dev"
+region                = "us-central1"
+zone                  = "us-central1-a"
+subnet_cidr           = "10.80.1.0/24"
+allowed_github_repo   = "example-org/example-app"
+billing_account_id    = ""
+monthly_budget_amount = "100"
+egress_allowed_cidrs  = []

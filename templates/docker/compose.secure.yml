@@ -1,0 +1,110 @@
+# Hardened Docker Compose reference configuration.
+# Note: Docker Compose networking alone does NOT isolate outbound internet on non-internal bridges;
+# enforce host DOCKER-USER egress rules or proxy filtering alongside Compose.
+
+services:
+  edge-proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /var/cache/nginx:rw,noexec,nosuid,size=32m
+      - /var/run:rw,noexec,nosuid,size=8m
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ../nginx:/etc/nginx:ro
+    networks:
+      - edge_public
+      - app_mesh
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    stop_grace_period: 15s
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ../fastapi
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    secrets:
+      - jwt_signing_secret
+    environment:
+      ALLOWED_CORS_ORIGINS: "https://app.example.com"
+      USER_RPM_LIMIT: "30"
+      ORG_RPM_LIMIT: "60"
+    networks:
+      - app_mesh
+      - backend_data
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    user: "70:70"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/run/postgresql:rw,noexec,nosuid,size=16m
+    secrets:
+      - db_password
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: app_runtime
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - backend_data
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    stop_grace_period: 30s
+
+networks:
+  edge_public:
+    driver: bridge
+  app_mesh:
+    driver: bridge
+    internal: true
+  backend_data:
+    driver: bridge
+    internal: true
+
+volumes:
+  pg_data:
+
+secrets:
+  jwt_signing_secret:
+    file: ./secrets/jwt_signing_secret.txt
+  db_password:
+    file: ./secrets/db_password.txt

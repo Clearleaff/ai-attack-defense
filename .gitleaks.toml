@@ -1,0 +1,13 @@
+title = "Gitleaks baseline configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude untracked local build artifacts and cache directories"
+paths = [
+  '''^\.venv/''',
+  '''^templates/spring-boot/target/''',
+  '''^templates/cloud/.*/\.terraform/''',
+  '''^examples/secure-web-app/demo_output/''',
+]

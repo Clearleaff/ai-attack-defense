@@ -1,0 +1,81 @@
+{
+  "id": null,
+  "uid": "clearleaff-api-defense",
+  "title": "API Defense & Telemetry Overview",
+  "tags": ["security", "defensive", "prometheus"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Application Availability",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "up{job=\"defensive-api\"}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "mappings": [{ "type": "value", "options": { "1": { "text": "UP", "color": "green" }, "0": { "text": "DOWN", "color": "red" } } }] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Auth Failures (401)",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "sum(app_auth_failures_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "AuthZ / Cross-Tenant Denials (403)",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "sum(app_authz_denials_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Quota / Rate-Limit Rejections (429)",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "sum(app_rate_limit_hits_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Request Volume by Route Group & Status Class",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum by (route_group, status_class) (rate(app_http_requests_total[1m]))", "legendFormat": "{{route_group}} {{status_class}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Latency Percentiles (p50 / p95)",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(app_request_duration_seconds_bucket[1m])))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(app_request_duration_seconds_bucket[1m])))", "legendFormat": "p95", "refId": "B" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Unusual Activity & Denial Rate Trends",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "targets": [
+        { "expr": "sum(rate(app_auth_failures_total[1m]))", "legendFormat": "auth_failures/s", "refId": "A" },
+        { "expr": "sum(rate(app_authz_denials_total[1m]))", "legendFormat": "authz_denials/s", "refId": "B" },
+        { "expr": "sum(rate(app_rate_limit_hits_total[1m]))", "legendFormat": "rate_limits/s", "refId": "C" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "API Memory Utilization (RSS MB)",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "targets": [
+        { "expr": "process_resident_memory_bytes{job=\"defensive-api\"} / 1048576", "legendFormat": "rss_mb", "refId": "A" }
+      ]
+    }
+  ]
+}

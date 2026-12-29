@@ -1,0 +1,177 @@
+name: Security and Quality Verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Dependency review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+
+  secret-and-iac-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Trivy IaC configuration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-dirs: "**/.terraform"
+
+      - name: ShellCheck verification
+        uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38
+        with:
+          scandir: examples/secure-web-app
+
+      - name: Actionlint workflow check
+        uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca
+
+  app-and-analyzer-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Run log analyzer tests
+        run: python3 -m pytest -v tools/log-analyzer/tests/test_analyzer.py
+
+      - name: Test FastAPI security template
+        run: |
+          python3 -m pip install --no-cache-dir -r templates/fastapi/requirements.txt
+          cd templates/fastapi && python3 -m pytest -v tests/test_security.py
+
+      - name: Setup Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Run Spring Boot security tests
+        run: cd templates/spring-boot && mvn test -B
+
+      - name: Validate YAML and Markdown local links
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, yaml
+          root = pathlib.Path(".")
+          for p in list(root.rglob("*.yml")) + list(root.rglob("*.yaml")):
+              if ".terraform" in p.parts:
+                  continue
+              with p.open() as fh:
+                  list(yaml.safe_load_all(fh))
+          link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          for md in root.rglob("*.md"):
+              text = md.read_text(encoding="utf-8")
+              text = re.sub(r"```[\s\S]*?```", "", text)
+              for m in link_re.finditer(text):
+                  t = m.group(1).split("#", 1)[0].strip()
+                  if not t or t.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  assert (md.parent / t).exists() or (root / t).exists(), f"Broken link {t} in {md}"
+          print("YAML_AND_MD_LINKS_OK")
+          PY
+
+  container-and-nginx-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate Nginx security configs
+        run: docker run --rm --entrypoint nginx -v "$PWD/templates/nginx:/etc/nginx:ro" nginx:1.27-alpine -t
+
+      - name: Validate Docker Compose config
+        run: |
+          mkdir -p templates/docker/secrets
+          printf 'ci-dummy-jwt-secret' > templates/docker/secrets/jwt_signing_secret.txt
+          printf 'ci-dummy-db-pw' > templates/docker/secrets/db_password.txt
+          docker compose -f templates/docker/compose.secure.yml config -q
+          rm -rf templates/docker/secrets
+
+      - name: Build hardened image & scan with Trivy
+        run: docker build -t local/defensive-api:ci -f templates/docker/Dockerfile.hardened templates/fastapi
+
+      - name: Trivy container image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: local/defensive-api:ci
+          severity: CRITICAL
+          exit-code: "1"
+
+  terraform-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: templates/cloud/terraform/gcp-workload-perimeter
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Terraform fmt and validate
+        run: |
+          terraform fmt -check -recursive .
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337
+        with:
+          tflint_version: v0.55.1
+
+      - name: Run TFLint
+        run: tflint --recursive
+
+      - name: Run Terraform mock tests
+        run: terraform test -no-color

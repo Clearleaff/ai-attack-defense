@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+templates/spring-boot/target/
+examples/secure-web-app/demo_output/
+monitoring/grafana/data/
+*.log
+.DS_Store

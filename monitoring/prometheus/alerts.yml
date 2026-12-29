@@ -1,0 +1,37 @@
+groups:
+  - name: defensive_api_alerts
+    rules:
+      - alert: ElevatedAuthenticationFailures
+        expr: sum(rate(app_auth_failures_total[1m])) > 0.2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated API authentication failure rate"
+          description: "Authentication failures exceeded threshold; inspect correlation logs with log-analyzer."
+
+      - alert: CrossTenantAuthorizationDenials
+        expr: sum(rate(app_authz_denials_total[1m])) > 0.05
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Repeated authorization / cross-tenant access denials detected"
+          description: "Server-side BOLA/tenant isolation denied requests; verify caller identity and logs."
+
+      - alert: SustainedRateLimitEnforcements
+        expr: sum(rate(app_rate_limit_hits_total[1m])) > 0.2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sustained account or organization rate limits triggered"
+          description: "High request burst tripped quota enforcement."
+
+      - alert: DefensiveApiDown
+        expr: up{job="defensive-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Target defensive API unreachable by Prometheus"
